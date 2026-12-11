@@ -1,0 +1,65 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Умный перекрёсток</title><style>
+:root{--bg:#eef2fa;--card:#fff;--tx:#14213d;--off:#b8c1d6;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#14213d;--card:#1f3057;--tx:#eef2fa;--off:#5c6b8a;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px}
+section{background:var(--card);border-radius:16px;padding:16px;margin:14px 0}
+h2{font-size:16px;margin:0 0 10px}input[type=range]{width:100%}
+button{background:#57cc99;color:#14213d;border:0;border-radius:20px;padding:10px 20px;font:inherit;margin-right:12px}
+.big{font-size:28px;font-weight:700}
+.led{display:inline-block;margin-right:20px}.led:before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--off);margin-right:6px}
+.on:before{background:var(--c,#57cc99)}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+#grid div{padding:18px 0;text-align:center;border-radius:8px;background:#57cc99;color:#14213d;font-size:13px}#grid .busy{background:#ff595e}
+canvas{width:100%;height:auto}.graph{grid-column:1/-1}h2{border-left:4px solid #57cc99;padding-left:10px}
+header{background:#14213d;color:#fff;padding:16px 32px 36px}
+nav a{color:#fff;margin-right:24px;text-decoration:none;opacity:.7}nav a.here{opacity:1;border-bottom:3px solid #57cc99}
+header h1{font-size:44px;margin:28px 0 6px}
+main{max-width:1200px;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px;align-content:start}
+section{margin:0;box-shadow:0 6px 20px #0002}
+.bar,.hero,section:has(#grid){grid-column:1/-1}.bar{order:-2}.hero,section:has(#grid){order:-1}
+.hero{padding:0;overflow:hidden}#scene{display:block;width:100%;height:auto}
+button{cursor:pointer;transition:transform .15s}button:hover{transform:translateY(-2px)}
+#grid{background:#39425a;padding:16px;border-radius:12px}
+#grid div{transition:background .4s;border:2px dashed #fff8}
+header,.bar{text-align:center}header{padding:28px 20px}header h1{margin:0 0 8px}
+button{margin:4px 8px}
+</style></head><body><header><h1>Умный перекрёсток</h1><div>Светофоры подстраиваются под поток машин.</div></header><main>
+<div class="bar"><button id="run">Пауза</button><label><input type="checkbox" id="mode" checked> Адаптивный режим</label></div>
+<section><h2>Север — юг</h2><span class="led" id="ar" style="--c:#ff595e">Стоп</span><span class="led" id="ay" style="--c:#ffca3a">Внимание</span><span class="led" id="ag" style="--c:#57cc99">Проезд</span><div class="big" id="aq"></div></section><section><h2>Запад — восток</h2><span class="led" id="br" style="--c:#ff595e">Стоп</span><span class="led" id="by" style="--c:#ffca3a">Внимание</span><span class="led" id="bg" style="--c:#57cc99">Проезд</span><div class="big" id="bq"></div></section><section><h2>Пешеходы и спецтранспорт</h2><span class="led" id="walk" style="--c:#57cc99">Пешеходам идти</span><p><button onclick="ped=ped??0">Кнопка пешехода</button><button onclick="sos=0">Спецтранспорт С—Ю</button><button onclick="sos=1">Спецтранспорт З—В</button></p></section><section><h2>Динамический знак</h2><div class="big" id="sign"></div></section><section><h2>Эксперимент</h2><label>Поток север — юг, %: <b id="rao">40</b><input type="range" id="ra" min="0" max="100" value="40" oninput="$('rao').textContent=this.value"></label><label>Поток запад — восток, %: <b id="rbo">20</b><input type="range" id="rb" min="0" max="100" value="20" oninput="$('rbo').textContent=this.value"></label><label>Минимум зелёного, тактов: <b id="tmino">6</b><input type="range" id="tmin" min="3" max="15" value="6" oninput="$('tmino').textContent=this.value"></label><label>Максимум зелёного, тактов: <b id="tmaxo">30</b><input type="range" id="tmax" min="16" max="60" value="30" oninput="$('tmaxo').textContent=this.value"></label></section><section><h2>Анализ</h2><div id="stat"></div><div id="cmp"></div></section><section class="graph"><h2>График общей очереди</h2><canvas id="chart" width="1100" height="300"></canvas></section></main>
+<script>const UNIT="машин";const $=id=>document.getElementById(id);let running=true,hist=[];
+$('run').onclick=()=>{running=!running;$('run').textContent=running?'Пауза':'Продолжить'};
+const led=(id,v)=>$(id).classList.toggle('on',v);
+function chart(v,max){hist=[...hist,v].slice(-60);const c=$('chart').getContext('2d'),ink=typeof getComputedStyle=='function'?getComputedStyle(document.body).color:'#888';
+max=Math.max(max,Math.ceil(Math.max(...hist)/10)*10);const X=i=>70+i*1000/60,Y=y=>250-Math.max(0,Math.min(1,y/max))*220;
+c.clearRect(0,0,1100,300);c.font='16px sans-serif';c.fillStyle=ink;c.strokeStyle=ink;c.lineWidth=1;
+for(let k=0;k<=5;k++){const y=Y(max*k/5);c.globalAlpha=.2;c.beginPath();c.moveTo(70,y);c.lineTo(1070,y);c.stroke();c.globalAlpha=1;c.textAlign='right';c.fillText(+(max*k/5).toFixed(1),60,y+5)}
+c.textAlign='center';for(let k=0;k<=60;k+=10){c.fillText(60-k,X(k),272)}c.fillText('тактов назад',570,295);
+c.textAlign='left';c.fillText(UNIT,10,16);
+c.strokeStyle='#f0a500';c.lineWidth=3;c.beginPath();hist.forEach((y,i)=>c.lineTo(X(60-hist.length+1+i),Y(y)));c.stroke()}
+const val=id=>+$(id).value;
+let q,green,phase,time,passed,waited,stops,n,ped=null,sos=null,sosTime,pedSum,pedCount,seed,came,redWait;
+const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function reset(){q=[0,0];green=0;phase='green';time=passed=waited=stops=n=sosTime=pedSum=pedCount=0;ped=sos=null;hist=[];seed=1;came=[0,0];redWait=0}reset();
+$('mode').onchange=()=>{$('cmp').textContent=($('mode').checked?'Для сравнения, фиксированный режим: ':'Для сравнения, адаптивный режим: ')+$('stat').textContent;reset()};
+const go=p=>{phase=p;time=0;if(p==='green')redWait=0};
+function tick(){
+n++;time++;if(ped!==null&&phase!=='ped')ped++;
+[val('ra'),val('rb')].forEach((r,i)=>{if(rnd()*100<r){came[i]++;if(phase!=='green'||green!==i||q[i])stops++;q[i]++}});
+if(phase==='green'){
+if(q[green]){q[green]--;passed++}
+if(sos===green){if(++sosTime>=4){sos=null;sosTime=0}}
+else if(sos!==null||(time>=val('tmin')&&(ped!==null||($('mode').checked?time>=val('tmax')||q[1-green]>2*q[green]+3||(!q[green]&&q[1-green]>0)||redWait>=45:time>=15))))go('yellow')}
+else if(phase==='yellow'){if(time>=3)go('red')}
+else if(phase==='red'){if(time>=2){
+if(sos!==null){green=sos;sosTime=0;go('green')}
+else if(ped!==null){pedSum+=ped;pedCount++;ped=null;go('ped')}
+else{green=1-green;go('green')}}}
+else if(time>=6){ped=null;go('red')}
+waited+=q[0]+q[1];redWait=q[1-green]?redWait+1:0;
+['a','b'].forEach((p,i)=>{const mine=green===i;led(p+'g',mine&&phase==='green');led(p+'y',mine&&phase==='yellow');led(p+'r',!mine||phase==='red'||phase==='ped');$(p+'q').textContent='Очередь: '+q[i]});
+led('walk',phase==='ped');$('walk').textContent=phase==='ped'?'Пешеходам идти':'Пешеходам стоять';
+$('sign').textContent=sos!==null?'Пропустите спецтранспорт':q[0]+q[1]>25?'Затор: объезжайте':q[0]+q[1]>10?'Скорость 40 км/ч':'Скорость 60 км/ч';
+$('stat').textContent=`Проехало: ${passed}, пропускная способность: ${(passed/n).toFixed(2)} машин за такт, задержка: ${(waited/Math.max(1,passed)).toFixed(1)}, остановок: ${stops}, ожидание пешеходов: ${(pedSum/Math.max(1,pedCount)).toFixed(1)} такта, интенсивность С—Ю ${(came[0]/n).toFixed(2)}, З—В ${(came[1]/n).toFixed(2)}`;
+chart(q[0]+q[1],40)}
+setInterval(()=>{if(running)tick()},500);tick();</script></body></html>
